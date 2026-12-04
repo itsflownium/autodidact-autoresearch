@@ -1,0 +1,245 @@
+{
+  "campaign": {
+    "name": "pilot-50m-tinystories",
+    "tool": "autodidact-autoresearch",
+    "tool_version": "0.1.0",
+    "decision_mode": "patch_rct",
+    "ledger_id": "ledger-71a47b1253474a93a107d14bad32706b",
+    "ledger_event_count": 247,
+    "ledger_head_event_sha256": "551b831ce31c71dcecd9611501926efd789c8e561c40dcd75d3bf0d65f1150d4",
+    "ledger_verified": true,
+    "initial_parent_commit": "890b6dd64279e04086ae4f71bac341d9c1220da9",
+    "new_accepted_parent_commit": "fd20afa87d28ea6d75a4cd6d9bb810ee5b3bcd87",
+    "generation": 1
+  },
+  "target": {
+    "name": "tinystories-gpt-50m",
+    "model": "GPT (8-layer, 8-head, 512-dim, 512 block-size)",
+    "parameter_count": 51192320,
+    "dataset": "roneneldan/TinyStories",
+    "tokenizer": "gpt2 BPE",
+    "public_train_tokens": 45000000,
+    "protected_eval_tokens_per_split": 1500000,
+    "protected_splits": [
+      "dev",
+      "promotion",
+      "sealed_final"
+    ],
+    "metric": {
+      "name": "validation_loss",
+      "direction": "lower"
+    },
+    "stage_budgets": {
+      "cheap_tokens": 1500000,
+      "intermediate_tokens": 3000000,
+      "full_tokens": 6000000,
+      "cheap_eval_tokens": 250000,
+      "intermediate_eval_tokens": 500000,
+      "full_eval_tokens": null
+    },
+    "seed_pool": [
+      11,
+      23,
+      37,
+      53,
+      71
+    ]
+  },
+  "compute": {
+    "gpu": "1x NVIDIA L4 (24 GB VRAM)",
+    "measured_tokens_per_second": 23221.1,
+    "total_wall_seconds": 1983.7539734189986,
+    "total_training_tokens": 97500000,
+    "total_paired_comparisons": 20,
+    "total_run_results": 40,
+    "estimated_gpu_hours": 0.551,
+    "estimated_cost_usd": 0.52,
+    "pricing": "reserved $0.94/hr"
+  },
+  "decision_summary": {
+    "total_proposals": 4,
+    "escalations": 4,
+    "rejections": 3,
+    "promotions": 1
+  },
+  "proposals": [
+    {
+      "proposal_id": "proposal-16cf4db39d00ed6a61afdeef",
+      "title": "QK-norm: RMSNorm on attention queries and keys",
+      "hypothesis": "Normalizing queries and keys with parameter-free RMSNorm stabilizes the attention softmax distribution at initialization, reducing early training loss.",
+      "mechanism": "RMSNorm on per-head query/key vectors bounds the pre-softmax dot-product magnitudes, preventing attention entropy collapse and improving gradient flow through the attention pathway.",
+      "change": "Added RMSNorm class (parameter-free) and applied it to q and k after head reshaping in CausalSelfAttention, before scaled_dot_product_attention.",
+      "expected_effect": 0.03,
+      "minimum_useful_gain": 0.01,
+      "stages": {
+        "cheap": {
+          "probability_exceeds_minimum": 1.0
+        }
+      },
+      "final_verdict": "reject",
+      "final_stage": "cheap",
+      "rejection_reasons": [
+        "one or more paired resource constraints failed"
+      ],
+      "paired_gains": [
+        {
+          "seed": 11,
+          "objective_gain": 0.28841764053344754
+        }
+      ]
+    },
+    {
+      "proposal_id": "proposal-b498ec02c1ca4d649a8fc69b",
+      "title": "Longer warmup (10%) and higher LR floor (30% of peak)",
+      "hypothesis": "Longer warmup stabilizes early optimization and a higher LR floor prevents the cosine schedule from decaying too aggressively, improving final validation loss.",
+      "mechanism": "The 5% warmup causes attention layer activations to explode before stabilizing. A 10% warmup gives AdamW second-moment estimates more time to converge. A 30% LR floor (vs 10%) maintains gradient signal late in training.",
+      "change": "Changed WARMUP_FRACTION from 0.05 to 0.10 and MIN_LEARNING_RATE from 6e-5 (10% of peak) to 1.8e-4 (30% of peak).",
+      "expected_effect": 0.02,
+      "minimum_useful_gain": 0.005,
+      "stages": {
+        "cheap": {
+          "probability_exceeds_minimum": 1.0
+        },
+        "intermediate": {
+          "probability_exceeds_minimum": 0.5429558289137311
+        }
+      },
+      "final_verdict": "reject",
+      "final_stage": "intermediate",
+      "rejection_reasons": [
+        "fixed seed pool exhausted below probability threshold 0.800"
+      ],
+      "paired_gains": [
+        {
+          "seed": 11,
+          "objective_gain": 0.28116940618896447
+        },
+        {
+          "seed": 11,
+          "objective_gain": 0.31045297058105437
+        },
+        {
+          "seed": 23,
+          "objective_gain": 0.048036331909179
+        },
+        {
+          "seed": 37,
+          "objective_gain": 0.20894019134521447
+        },
+        {
+          "seed": 53,
+          "objective_gain": 0.33060811334228557
+        },
+        {
+          "seed": 71,
+          "objective_gain": 0.09472076943969743
+        }
+      ]
+    },
+    {
+      "proposal_id": "proposal-b2c6a491370a19ac750c2503",
+      "title": "Residual-scaled initialization (1/sqrt(2n) on output projections)",
+      "hypothesis": "Scaling down residual pathway output projections by 1/sqrt(2*n_layer) at initialization keeps the residual stream magnitude constant across depth, preventing early training instability.",
+      "mechanism": "Without scaling, each residual block adds variance to the stream, causing activation norms to grow with depth. The 1/sqrt(2n) scaling ensures the variance contribution from all blocks sums to approximately the same as the input, stabilizing LayerNorm inputs.",
+      "change": "Added _scale_residual_init() method in GPT.__init__ that re-initializes attn.c_proj and mlp.c_proj weights with std=0.02/sqrt(2*n_layer) instead of the default 0.02.",
+      "expected_effect": 0.02,
+      "minimum_useful_gain": 0.005,
+      "stages": {
+        "cheap": {
+          "probability_exceeds_minimum": 1.0
+        },
+        "intermediate": {
+          "probability_exceeds_minimum": 0.693493028521049
+        }
+      },
+      "final_verdict": "reject",
+      "final_stage": "intermediate",
+      "rejection_reasons": [
+        "fixed seed pool exhausted below probability threshold 0.800"
+      ],
+      "paired_gains": [
+        {
+          "seed": 11,
+          "objective_gain": 0.2803772423400881
+        },
+        {
+          "seed": 11,
+          "objective_gain": 0.3457787987060543
+        },
+        {
+          "seed": 23,
+          "objective_gain": 0.19009631347656253
+        },
+        {
+          "seed": 37,
+          "objective_gain": 0.45737723913574246
+        },
+        {
+          "seed": 53,
+          "objective_gain": 0.5545015386962895
+        },
+        {
+          "seed": 71,
+          "objective_gain": 0.3562993396606444
+        }
+      ]
+    },
+    {
+      "proposal_id": "proposal-5b83293d1d5f88ab7c69a5c7",
+      "title": "Tighter grad clip (0.5) and higher AdamW beta2 (0.98)",
+      "hypothesis": "Tighter gradient clipping prevents loss spikes from occasional large gradients, while a higher beta2 gives smoother second-moment estimates, both improving optimization stability at short training budgets.",
+      "mechanism": "GRAD_CLIP 1.0 allows gradient norms that are too large for stable updates. Clipping at 0.5 keeps update magnitudes bounded. BETA2 0.98 (vs 0.95) averages more steps for the second moment, reducing variance in the learning-rate adaptation.",
+      "change": "Changed GRAD_CLIP from 1.0 to 0.5 and BETA2 from 0.95 to 0.98 in model/train.py.",
+      "expected_effect": 0.01,
+      "minimum_useful_gain": 0.003,
+      "stages": {
+        "cheap": {
+          "probability_exceeds_minimum": 1.0
+        },
+        "intermediate": {
+          "probability_exceeds_minimum": 0.8417573686683233
+        },
+        "full": {
+          "probability_exceeds_minimum": 0.9987125422903224
+        }
+      },
+      "final_verdict": "promote",
+      "final_stage": "full",
+      "rejection_reasons": [
+        "full-stage useful-gain probability satisfies the promotion threshold"
+      ],
+      "paired_gains": [
+        {
+          "seed": 11,
+          "objective_gain": 0.06821340618896521
+        },
+        {
+          "seed": 11,
+          "objective_gain": 0.17484080456542994
+        },
+        {
+          "seed": 23,
+          "objective_gain": 0.08108616983032224
+        },
+        {
+          "seed": 37,
+          "objective_gain": 0.09654808197021492
+        },
+        {
+          "seed": 11,
+          "objective_gain": 0.08139657497485153
+        },
+        {
+          "seed": 23,
+          "objective_gain": 0.047594227489099694
+        },
+        {
+          "seed": 37,
+          "objective_gain": 0.04705646348748438
+        }
+      ],
+      "promoted_commit": "fd20afa87d28ea6d75a4cd6d9bb810ee5b3bcd87",
+      "lineage_generation": 1
+    }
+  ]
+}

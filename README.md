@@ -298,6 +298,7 @@ workflow freezes accepted lineages and evaluates them on untouched tasks after r
 - [Target plugin and RL/RLVR protocol](docs/target-plugins.md)
 - [Sealed evaluation](docs/sealed-evaluation.md)
 - [Three-arm comparison study](docs/three-arm-study.md)
+- [Pilot results: 50M GPT on TinyStories](docs/results/pilot-50m-tinystories.md)
 
 ## Development
 
